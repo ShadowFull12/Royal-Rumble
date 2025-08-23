@@ -18,16 +18,25 @@ export function MainMenu() {
   const { toast } = useToast();
   const [roomId, setRoomId] = useState("");
   const [playerName, setPlayerName] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   const handleCreateRoom = async () => {
     if (!playerName.trim()) {
       toast({ title: "Please enter your name.", variant: 'destructive' });
       return;
     }
-    const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: true };
-    const newGame = await createGame(player);
-    sessionStorage.setItem('playerId', player.id);
-    router.push(`/game/${newGame.roomId}`);
+    setIsCreating(true);
+    try {
+      const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: true };
+      const newGame = await createGame(player);
+      sessionStorage.setItem('playerId', player.id);
+      router.push(`/game/${newGame.roomId}`);
+    } catch (error) {
+      console.error("Failed to create game:", error);
+      toast({ title: "Error creating game.", description: "Please try again.", variant: 'destructive' });
+      setIsCreating(false);
+    }
   };
 
   const handleJoinRoom = async () => {
@@ -41,16 +50,24 @@ export function MainMenu() {
         return;
     }
 
-    const gameDoc = doc(db, 'games', trimmedRoomId);
-    const gameSnap = await getDoc(gameDoc);
+    setIsJoining(true);
+    try {
+        const gameDocRef = doc(db, 'games', trimmedRoomId);
+        const gameSnap = await getDoc(gameDocRef);
 
-    if (gameSnap.exists()) {
-      const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: false };
-      await addPlayerToGame(trimmedRoomId, player);
-      sessionStorage.setItem('playerId', player.id);
-      router.push(`/game/${trimmedRoomId}`);
-    } else {
-        toast({ title: "Room not found.", variant: 'destructive' });
+        if (gameSnap.exists()) {
+          const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: false };
+          await addPlayerToGame(trimmedRoomId, player);
+          sessionStorage.setItem('playerId', player.id);
+          router.push(`/game/${trimmedRoomId}`);
+        } else {
+            toast({ title: "Room not found.", variant: 'destructive' });
+        }
+    } catch (error) {
+        console.error("Failed to join game:", error);
+        toast({ title: "Error joining game.", description: "Please try again.", variant: 'destructive' });
+    } finally {
+        setIsJoining(false);
     }
   };
 
@@ -71,9 +88,10 @@ export function MainMenu() {
           value={playerName}
           onChange={(e) => setPlayerName(e.target.value)}
           className="text-center text-lg h-12"
+          disabled={isCreating || isJoining}
         />
-        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground">
-          Create New Game
+        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isCreating}>
+          {isCreating ? "Creating Game..." : "Create New Game"}
         </Button>
         <div className="flex items-center gap-2">
           <hr className="w-full border-muted-foreground/30" />
@@ -88,9 +106,10 @@ export function MainMenu() {
             onChange={(e) => setRoomId(e.target.value)}
             className="text-center text-lg h-12"
             maxLength={6}
+            disabled={isCreating || isJoining}
           />
-          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground">
-            Join Game
+          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground" disabled={isJoining}>
+            {isJoining ? "Joining Game..." : "Join Game"}
           </Button>
         </div>
       </CardContent>
