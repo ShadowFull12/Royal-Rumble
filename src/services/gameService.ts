@@ -1,6 +1,7 @@
+
 import { db } from '@/lib/firebase';
-import { GameState, Player } from '@/lib/types';
-import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, DocumentReference } from 'firebase/firestore';
+import { GameState, Player, Role } from '@/lib/types';
+import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, DocumentReference, runTransaction } from 'firebase/firestore';
 
 const gamesCollection = collection(db, 'games');
 
@@ -12,9 +13,10 @@ export const createGame = async (player: Player): Promise<GameState> => {
     const newGame: GameState = {
       roomId,
       players: [{ ...player, isHost: true }],
-      currentRound: 1,
+      currentRound: 0,
       gamePhase: 'lobby',
       scores: [],
+      roundHistory: [],
     };
     
     await setDoc(gameDocRef, newGame);
@@ -55,6 +57,98 @@ export const addPlayerToGame = async (roomId: string, player: Player) => {
     }
 };
 
-export const getGameRef = (roomId: string): DocumentReference => {
+export const startGame = async (roomId: string) => {
+    const gameDocRef = doc(db, 'games', roomId);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const gameSnap = await transaction.get(gameDocRef);
+            if (!gameSnap.exists()) {
+                throw "Game not found!";
+            }
+
+            const game = gameSnap.data() as GameState;
+            const players = game.players;
+            
+            if (players.length !== 4) {
+                throw "Game requires exactly 4 players to start.";
+            }
+
+            const roles: Role[] = ['Raja', 'Mantri', 'Chor', 'Sipahi'];
+            const shuffledRoles = roles.sort(() => Math.random() - 0.5);
+
+            const updatedPlayers = players.map((player, index) => ({
+                ...player,
+                role: shuffledRoles[index]
+            }));
+
+            transaction.update(gameDocRef, {
+                players: updatedPlayers,
+                gamePhase: 'role-assignment',
+                currentRound: game.currentRound + 1,
+                mantriGuess: null, // Reset any previous guess
+            });
+        });
+    } catch (error) {
+        console.error("Error starting game:", error);
+        throw new Error(typeof error === 'string' ? error : "Failed to start game.");
+    }
+};
+
+
+export const submitGuess = async (roomId: string, mantriId: string, guessedPlayerId: string) => {
+    const gameDocRef = doc(db, 'games', roomId);
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const gameSnap = await transaction.get(gameDocRef);
+            if (!gameSnap.exists()) {
+                throw "Game not found!";
+            }
+
+            const game = gameSnap.data() as GameState;
+            const players = game.players;
+            
+            const chor = players.find(p => p.role === 'Chor');
+            if (!chor) throw "Chor not found!";
+
+            const correctGuess = chor.id === guessedPlayerId;
+
+            const roundScores: { [playerId: string]: number } = {};
+            players.forEach(p => {
+                if (p.role === 'Raja') roundScores[p.id] = correctGuess ? 1000 : 0;
+                else if (p.role === 'Mantri') roundScores[p.id] = correctGuess ? 800 : 0;
+                else if (p.role === 'Sipahi') roundScores[p.id] = 500;
+                else if (p.role === 'Chor') roundScores[p.id] = correctGuess ? 0 : 1000;
+            });
+
+            const updatedPlayers = players.map(p => ({
+                ...p,
+                score: (p.score || 0) + (roundScores[p.id] || 0)
+            }));
+            
+            const newRoundHistory = {
+                round: game.currentRound,
+                scores: roundScores,
+                mantriGuess: { mantriId, guessedPlayerId },
+                correctGuess,
+                roles: players.map(p => ({ id: p.id, name: p.name, role: p.role! }))
+            };
+
+            transaction.update(gameDocRef, {
+                players: updatedPlayers,
+                gamePhase: 'reveal',
+                mantriGuess: { mantriId, guessedPlayerId },
+                scores: arrayUnion(roundScores),
+                roundHistory: arrayUnion(newRoundHistory)
+            });
+        });
+    } catch (error) {
+        console.error("Error submitting guess:", error);
+        throw new Error("Failed to submit guess.");
+    }
+};
+
+
+export const getGameRef = (getGameRef: any, roomId: string): DocumentReference => {
     return doc(db, 'games', roomId);
 };
