@@ -26,26 +26,26 @@ const roleDetails: Record<
   Raja: {
     icon: RajaIcon,
     color: "text-primary",
-    points: "1000/0",
-    description: "The King. Earn points if your Mantri finds the Chor.",
+    points: "1000/800",
+    description: "The King. Your fate rests on your Mantri's wisdom.",
   },
   Mantri: {
     icon: MantriIcon,
     color: "text-blue-500",
-    points: "800/0",
+    points: "800/200",
     description: "The Minister. Your wisdom is key. Find the Chor!",
   },
   Chor: {
     icon: ChorIcon,
     color: "text-red-500",
-    points: "1000/0",
+    points: "0/800",
     description: "The Thief. Stay hidden, and the treasure is yours.",
   },
   Sipahi: {
     icon: SipahiIcon,
     color: "text-green-600",
     points: "500",
-    description: "The Soldier. Your duty is your reward.",
+    description: "The Soldier. Your duty is your reward. Points are guaranteed.",
   },
 };
 
@@ -87,7 +87,7 @@ export function RoleCard({ role, isRevealed }: RoleCardProps) {
               <p className="text-xl font-bold font-headline text-foreground">
                 {details.points} pts
               </p>
-               <p className="text-xs text-muted-foreground">(Win/Loss)</p>
+              {role !== 'Sipahi' && <p className="text-xs text-muted-foreground">(Win/Loss)</p>}
             </div>
           </Card>
         </div>

@@ -137,16 +137,16 @@ export const submitGuess = async (roomId: string, mantriId: string, guessedPlaye
             players.forEach(p => {
                 switch(p.role) {
                     case 'Raja':
-                        roundScores[p.id] = correctGuess ? 1000 : 0;
+                        roundScores[p.id] = correctGuess ? 1000 : 800;
                         break;
                     case 'Mantri':
-                        roundScores[p.id] = correctGuess ? 800 : 0;
+                        roundScores[p.id] = correctGuess ? 800 : 200;
                         break;
                     case 'Sipahi':
                         roundScores[p.id] = 500;
                         break;
                     case 'Chor':
-                        roundScores[p.id] = correctGuess ? 0 : 1000;
+                        roundScores[p.id] = correctGuess ? 0 : 800;
                         break;
                 }
             });
