@@ -10,6 +10,8 @@ import { RajaIcon } from "@/components/icons/raja-icon";
 import { Swords } from "lucide-react";
 import { createGame, addPlayerToGame } from "@/services/gameService";
 import { useToast } from "@/hooks/use-toast";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 export function MainMenu() {
   const router = useRouter();
@@ -22,23 +24,33 @@ export function MainMenu() {
       toast({ title: "Please enter your name.", variant: 'destructive' });
       return;
     }
-    const newRoomId = Math.random().toString(36).substring(2, 8).toUpperCase();
     const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: true };
-    await createGame(player, newRoomId);
+    const newGame = await createGame(player);
     sessionStorage.setItem('playerId', player.id);
-    router.push(`/game/${newRoomId}`);
+    router.push(`/game/${newGame.roomId}`);
   };
 
   const handleJoinRoom = async () => {
+    const trimmedRoomId = roomId.trim().toUpperCase();
     if (!playerName.trim()) {
         toast({ title: "Please enter your name.", variant: 'destructive' });
         return;
     }
-    if (roomId.trim()) {
-      const player = { id: Date.now().toString(), name: playerName, score: 0 };
-      await addPlayerToGame(roomId.trim().toUpperCase(), player);
+    if (!trimmedRoomId) {
+        toast({ title: "Please enter a room ID.", variant: 'destructive' });
+        return;
+    }
+
+    const gameDoc = doc(db, 'games', trimmedRoomId);
+    const gameSnap = await getDoc(gameDoc);
+
+    if (gameSnap.exists()) {
+      const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: false };
+      await addPlayerToGame(trimmedRoomId, player);
       sessionStorage.setItem('playerId', player.id);
-      router.push(`/game/${roomId.trim().toUpperCase()}`);
+      router.push(`/game/${trimmedRoomId}`);
+    } else {
+        toast({ title: "Room not found.", variant: 'destructive' });
     }
   };
 
