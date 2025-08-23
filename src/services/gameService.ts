@@ -4,6 +4,7 @@ import { GameState, Player, Role } from '@/lib/types';
 import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, DocumentReference, runTransaction } from 'firebase/firestore';
 
 const gamesCollection = collection(db, 'games');
+const MAX_ROUNDS = 10;
 
 export const createGame = async (player: Player): Promise<GameState> => {
   try {
@@ -47,13 +48,26 @@ export const getGameStream = (roomId: string, callback: (gameState: GameState | 
 export const addPlayerToGame = async (roomId: string, player: Player) => {
     const gameDocRef = doc(db, 'games', roomId);
     try {
-        await updateDoc(gameDocRef, {
-            players: arrayUnion(player)
+        await runTransaction(db, async (transaction) => {
+            const gameSnap = await transaction.get(gameDocRef);
+            if (!gameSnap.exists()) {
+                throw new Error("Room not found.");
+            }
+            const gameData = gameSnap.data() as GameState;
+            if (gameData.players.length >= 4) {
+                throw new Error("Room is already full.");
+            }
+            if (gameData.gamePhase !== 'lobby') {
+                throw new Error("Game has already started.");
+            }
+            transaction.update(gameDocRef, {
+                players: arrayUnion(player)
+            });
         });
         console.log(`Player ${player.name} added to game ${roomId}`);
-    } catch (error) {
+    } catch (error: any) {
         console.error(`Error adding player to game ${roomId}:`, error);
-        throw new Error("Failed to add player. The room may be full or does not exist.");
+        throw new Error(error.message || "Failed to add player.");
     }
 };
 
@@ -67,6 +81,12 @@ export const startGame = async (roomId: string) => {
             }
 
             const game = gameSnap.data() as GameState;
+
+            if (game.currentRound >= MAX_ROUNDS) {
+                 transaction.update(gameDocRef, { gamePhase: 'end' });
+                 return;
+            }
+
             const players = game.players;
             
             if (players.length !== 4) {
@@ -115,10 +135,20 @@ export const submitGuess = async (roomId: string, mantriId: string, guessedPlaye
 
             const roundScores: { [playerId: string]: number } = {};
             players.forEach(p => {
-                if (p.role === 'Raja') roundScores[p.id] = correctGuess ? 1000 : 0;
-                else if (p.role === 'Mantri') roundScores[p.id] = correctGuess ? 800 : 0;
-                else if (p.role === 'Sipahi') roundScores[p.id] = 500;
-                else if (p.role === 'Chor') roundScores[p.id] = correctGuess ? 0 : 1000;
+                switch(p.role) {
+                    case 'Raja':
+                        roundScores[p.id] = correctGuess ? 1000 : 0;
+                        break;
+                    case 'Mantri':
+                        roundScores[p.id] = correctGuess ? 800 : 0;
+                        break;
+                    case 'Sipahi':
+                        roundScores[p.id] = 500;
+                        break;
+                    case 'Chor':
+                        roundScores[p.id] = correctGuess ? 0 : 1000;
+                        break;
+                }
             });
 
             const updatedPlayers = players.map(p => ({
@@ -133,10 +163,12 @@ export const submitGuess = async (roomId: string, mantriId: string, guessedPlaye
                 correctGuess,
                 roles: players.map(p => ({ id: p.id, name: p.name, role: p.role! }))
             };
+            
+            const isGameOver = game.currentRound >= MAX_ROUNDS;
 
             transaction.update(gameDocRef, {
                 players: updatedPlayers,
-                gamePhase: 'reveal',
+                gamePhase: isGameOver ? 'end' : 'reveal',
                 mantriGuess: { mantriId, guessedPlayerId },
                 scores: arrayUnion(roundScores),
                 roundHistory: arrayUnion(newRoundHistory)

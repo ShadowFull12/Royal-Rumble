@@ -7,11 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RajaIcon } from "@/components/icons/raja-icon";
-import { Swords } from "lucide-react";
+import { Loader2, Swords } from "lucide-react";
 import { createGame, addPlayerToGame } from "@/services/gameService";
 import { useToast } from "@/hooks/use-toast";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 
 export function MainMenu() {
   const router = useRouter();
@@ -35,7 +33,8 @@ export function MainMenu() {
     } catch (error: any) {
       console.error("Failed to create game:", error);
       toast({ title: "Error creating game.", description: error.message || "Please try again.", variant: 'destructive' });
-      setIsCreating(false);
+    } finally {
+        setIsCreating(false);
     }
   };
 
@@ -52,17 +51,10 @@ export function MainMenu() {
 
     setIsJoining(true);
     try {
-        const gameDocRef = doc(db, 'games', trimmedRoomId);
-        const gameSnap = await getDoc(gameDocRef);
-
-        if (gameSnap.exists()) {
-          const player = { id: `${Date.now()}-${Math.random()}`, name: playerName.trim(), score: 0, isHost: false };
-          await addPlayerToGame(trimmedRoomId, player);
-          sessionStorage.setItem('playerId', player.id);
-          router.push(`/game/${trimmedRoomId}`);
-        } else {
-            toast({ title: "Room not found.", description: "Please double-check the Room ID.", variant: 'destructive' });
-        }
+        const player = { id: `${Date.now()}-${Math.random()}`, name: playerName.trim(), score: 0, isHost: false };
+        await addPlayerToGame(trimmedRoomId, player);
+        sessionStorage.setItem('playerId', player.id);
+        router.push(`/game/${trimmedRoomId}`);
     } catch (error: any) {
         console.error("Failed to join game:", error);
         toast({ title: "Error joining game.", description: error.message || "Please try again.", variant: 'destructive' });
@@ -90,8 +82,8 @@ export function MainMenu() {
           className="text-center text-lg h-12"
           disabled={isCreating || isJoining}
         />
-        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isCreating || isJoining}>
-          {isCreating ? "Creating Game..." : "Create New Game"}
+        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isCreating || isJoining || !playerName}>
+          {isCreating ? <><Loader2 className="animate-spin" /> Creating Game...</> : "Create New Game"}
         </Button>
         <div className="flex items-center gap-2">
           <hr className="w-full border-muted-foreground/30" />
@@ -103,13 +95,13 @@ export function MainMenu() {
             type="text"
             placeholder="Enter Room ID"
             value={roomId}
-            onChange={(e) => setRoomId(e.target.value)}
+            onChange={(e) => setRoomId(e.target.value.toUpperCase())}
             className="text-center text-lg h-12"
             maxLength={6}
             disabled={isCreating || isJoining}
           />
-          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground" disabled={isJoining || isCreating}>
-            {isJoining ? "Joining Game..." : "Join Game"}
+          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground" disabled={isJoining || isCreating || !playerName || !roomId}>
+            {isJoining ? <><Loader2 className="animate-spin" /> Joining Game...</> : "Join Game"}
           </Button>
         </div>
       </CardContent>

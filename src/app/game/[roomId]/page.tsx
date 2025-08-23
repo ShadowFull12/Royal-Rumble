@@ -14,9 +14,11 @@ import { getGameStream, startGame, submitGuess } from '@/services/gameService';
 import { GameState, Player } from '@/lib/types';
 import { Crown, Loader2, Swords, Users, UserCheck, UserX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 export default function GamePage({ params }: { params: { roomId: string } }) {
   const { roomId } = params;
+  const router = useRouter();
   const { toast } = useToast();
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
@@ -27,12 +29,15 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
     if (!roomId) return;
     const unsub = getGameStream(roomId, (data) => {
       setGameState(data);
+      if (data?.gamePhase === 'end') {
+        router.push(`/scores/${roomId}`);
+      }
       if (data?.gamePhase === 'guessing') {
         setIsRevealed(false);
       }
     });
     return () => unsub();
-  }, [roomId]);
+  }, [roomId, router]);
 
   useEffect(() => {
     const storedPlayerId = sessionStorage.getItem('playerId');
@@ -65,6 +70,8 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
   const players = gameState?.players.map(p => ({ ...p, isYou: p.id === currentPlayerId })) ?? [];
   const you = players.find(p => p.isYou);
   const isHost = you?.isHost;
+  const raja = players.find(p => p.role === 'Raja');
+  const mantri = players.find(p => p.role === 'Mantri');
 
   const renderLobby = () => (
     <Card className="mb-8">
@@ -86,45 +93,71 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
       </CardContent>
       {isHost && (
         <CardFooter className='justify-center'>
-          <Button size="lg" onClick={handleStartGame} disabled={isProcessing || players.length !== 4}>
+          <Button size="lg" onClick={handleStartGame} disabled={isProcessing || players.length < 4}>
             {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Swords className="mr-2" />}
-            {players.length === 4 ? "Start Game" : "Need 4 Players"}
+            {players.length === 4 ? "Start Game" : `Need ${4-players.length} more players`}
           </Button>
         </CardFooter>
       )}
     </Card>
   );
 
-  const renderRoleAssignment = () => (
-    <div className="text-center mb-8 flex flex-col items-center">
-        <h2 className="text-2xl font-bold text-accent mb-4">Round {gameState?.currentRound} - Role Assignment</h2>
-        <p className="text-muted-foreground mb-6">Your roles have been assigned. Click the card to reveal your destiny.</p>
-        <div onClick={() => setIsRevealed(true)}>
-            {you?.role && <RoleCard role={you.role} isRevealed={isRevealed} />}
-        </div>
-        {isRevealed && you?.role !== 'Mantri' && (
-            <div className="mt-6 animate-pulse">
-                <p className="text-lg">Waiting for the Mantri to find the Chor...</p>
+  const renderRoleAssignment = () => {
+     if (!isRevealed) {
+        return (
+            <div className="text-center mb-8 flex flex-col items-center">
+                <h2 className="text-2xl font-bold text-accent mb-4">Round {gameState?.currentRound} - Role Assignment</h2>
+                <p className="text-muted-foreground mb-6">Your role has been assigned. Click the card to reveal your destiny.</p>
+                <div onClick={() => setIsRevealed(true)} className="cursor-pointer">
+                    {you?.role && <RoleCard role={you.role} isRevealed={isRevealed} />}
+                </div>
             </div>
-        )}
-        {isRevealed && you?.role === 'Mantri' && (
-             <Button className="mt-6" onClick={() => setGameState(gs => gs ? {...gs, gamePhase: 'guessing'} : null)}>Proceed to Guess</Button>
-        )}
-    </div>
-  );
+        )
+     }
+     
+     // After card reveal
+     return (
+        <div className="text-center mb-8">
+            <h2 className="text-2xl font-bold text-accent mb-4">Round {gameState?.currentRound} - Roles</h2>
+            <p className="text-muted-foreground mb-6">The Raja and Mantri have been revealed. The Mantri must now find the Chor!</p>
+            
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                 {players.map(p => (
+                    <div key={p.id} className='flex flex-col items-center gap-2'>
+                       <Badge variant={p.role === 'Raja' || p.role === 'Mantri' ? 'default' : 'secondary'}>
+                         {p.role === 'Raja' ? 'Raja' : p.role === 'Mantri' ? 'Mantri' : 'Unknown'}
+                       </Badge>
+                       <Avatar>
+                         <AvatarImage src={`https://placehold.co/40x40.png`} />
+                         <AvatarFallback>{p.name.charAt(0)}</AvatarFallback>
+                       </Avatar>
+                       <p>{p.name}</p>
+                    </div>
+                ))}
+            </div>
+
+            {you?.role === 'Mantri' ? (
+                <Button onClick={() => setGameState(gs => gs ? {...gs, gamePhase: 'guessing'} : null)}>Proceed to Guess</Button>
+            ) : (
+                <p className="text-lg animate-pulse text-muted-foreground">Waiting for the Mantri to proceed...</p>
+            )}
+        </div>
+     )
+  };
 
   const renderGuessing = () => {
     const isMantri = you?.role === 'Mantri';
-    const otherPlayers = players.filter(p => !p.isYou);
+    // The players the Mantri can guess are not Raja or Mantri
+    const guessablePlayers = players.filter(p => p.role !== 'Raja' && p.role !== 'Mantri');
     
     return (
        <div className="text-center mb-8">
             <h2 className="text-2xl font-bold text-accent mb-4">Round {gameState?.currentRound} - Find the Chor!</h2>
             {isMantri ? (
                  <>
-                    <p className="text-muted-foreground mb-6">As the Mantri, it is your duty to identify the Chor.</p>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {otherPlayers.map(p => (
+                    <p className="text-muted-foreground mb-6">As the Mantri, it is your duty to identify the Chor from the remaining players.</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-md mx-auto">
+                        {guessablePlayers.map(p => (
                             <Button key={p.id} variant="outline" size="lg" className="h-24 flex-col" onClick={() => handleGuess(p.id)} disabled={isProcessing}>
                                 <Avatar className="mb-2">
                                     <AvatarImage src={`https://placehold.co/40x40.png`} />
@@ -137,7 +170,8 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
                 </>
             ) : (
                 <div className="flex flex-col items-center gap-4">
-                    <p className="text-lg text-muted-foreground animate-pulse">The Mantri is making a guess...</p>
+                    <p className="text-lg text-muted-foreground">The Raja is {raja?.name}.</p>
+                    <p className="text-lg text-muted-foreground animate-pulse">{mantri?.name} (Mantri) is making a guess...</p>
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
             )}
@@ -150,7 +184,7 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
     if (!lastRound) return <p>Loading reveal...</p>;
 
     const { correctGuess, roles, mantriGuess } = lastRound;
-    const mantri = roles.find(r => r.id === mantriGuess.mantriId);
+    const mantriPlayer = roles.find(r => r.id === mantriGuess.mantriId);
     const guessedPlayer = roles.find(r => r.id === mantriGuess.guessedPlayerId);
     const chor = roles.find(r => r.role === 'Chor');
 
@@ -158,7 +192,7 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold text-accent mb-2">Round {gameState?.currentRound} - The Reveal!</h2>
         <div className="mb-6">
-            <p className="text-lg">{mantri?.name} (Mantri) guessed that {guessedPlayer?.name} was the Chor.</p>
+            <p className="text-lg">{mantriPlayer?.name} (Mantri) guessed that {guessedPlayer?.name} was the Chor.</p>
             {correctGuess ? (
                 <div className="flex justify-center items-center gap-2 mt-2 text-green-500">
                     <UserCheck />
@@ -197,14 +231,8 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
             <div className="flex flex-col items-center gap-4">
                  <Button size="lg" onClick={handleStartGame} disabled={isProcessing}>
                     {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Swords className="mr-2" />}
-                    Start Next Round
+                    {gameState?.currentRound && gameState.currentRound >= 10 ? 'View Final Scores' : 'Start Next Round'}
                 </Button>
-                <Link href={`/scores/${roomId}`}>
-                    <Button size="lg" variant="outline">
-                        <Crown className="mr-2" />
-                        End Game & View Final Scores
-                    </Button>
-                </Link>
             </div>
         )}
         {!isHost && <p className='text-muted-foreground animate-pulse'>Waiting for host to start next round...</p>}
@@ -233,7 +261,7 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
                 <h2 className="text-2xl font-bold text-primary mb-4">Game Over!</h2>
                 <Link href={`/scores/${roomId}`}>
                     <Button size="lg" className="bg-accent hover:bg-accent/90">
-                        <Swords className="mr-2" />
+                        <Crown className="mr-2" />
                         View Final Scores
                     </Button>
                 </Link>
@@ -255,6 +283,9 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
             </div>
             <Badge variant="secondary" className="text-lg">Room: {roomId}</Badge>
           </div>
+           {gameState && gameState.gamePhase !== 'lobby' && (
+                <p className="font-bold text-lg">Round {gameState.currentRound}/10</p>
+            )}
           <Separator className="my-4" />
         </CardHeader>
         <CardContent className="text-center">
