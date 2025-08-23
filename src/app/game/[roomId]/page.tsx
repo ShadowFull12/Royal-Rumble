@@ -1,7 +1,7 @@
-// This is a placeholder page for the game.
-// In a real application, this would be a client component that connects
-// to a real-time service like Firebase to sync game state.
 
+"use client";
+
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -10,15 +10,26 @@ import { Badge } from "@/components/ui/badge";
 import { RajaIcon } from "@/components/icons/raja-icon";
 import Link from "next/link";
 import { Swords, Users } from "lucide-react";
-
-const MOCK_PLAYERS = [
-    { id: 'p1', name: 'Player 1', score: 1800, isHost: true },
-    { id: 'p2', name: 'Player 2', score: 1300 },
-    { id: 'p3', name: 'Player 3', score: 500, isYou: true },
-    { id: 'p4', name: 'Player 4', score: 0 },
-];
+import { getGameStream } from '@/services/gameService';
+import { GameState, Player } from '@/lib/types';
 
 export default function GamePage({ params }: { params: { roomId: string } }) {
+  const [gameState, setGameState] = useState<GameState | null>(null);
+  const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = getGameStream(params.roomId, (data) => {
+        setGameState(data);
+    });
+    return () => unsub();
+  }, [params.roomId]);
+
+  useEffect(() => {
+    const storedPlayerId = sessionStorage.getItem('playerId');
+    setCurrentPlayerId(storedPlayerId);
+  }, []);
+
+  const players = gameState?.players.map(p => ({...p, isYou: p.id === currentPlayerId})) ?? [];
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4 sm:p-6 md:p-8">
@@ -35,7 +46,9 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
         </CardHeader>
         <CardContent className="text-center">
             <div className="mb-8">
-                <h2 className="text-2xl font-bold text-accent mb-4">Game in Progress</h2>
+                <h2 className="text-2xl font-bold text-accent mb-4">
+                  {gameState?.gamePhase === 'lobby' ? 'Waiting for players...' : 'Game in Progress'}
+                </h2>
                 <p className="text-muted-foreground">
                     This is where the game would be played. Players would see their roles, the Mantri would make a guess, and scores would be updated in real-time.
                 </p>
@@ -46,7 +59,7 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
                     <CardTitle className="flex items-center gap-2"><Users /> Players</CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {MOCK_PLAYERS.map(player => (
+                    {players.map(player => (
                         <div key={player.id} className="flex flex-col items-center gap-2 p-2 rounded-lg bg-background">
                             <Avatar>
                                 <AvatarImage src={`https://placehold.co/40x40.png`} />

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -7,18 +8,36 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RajaIcon } from "@/components/icons/raja-icon";
 import { Swords } from "lucide-react";
+import { createGame, addPlayerToGame } from "@/services/gameService";
+import { useToast } from "@/hooks/use-toast";
 
 export function MainMenu() {
   const router = useRouter();
+  const { toast } = useToast();
   const [roomId, setRoomId] = useState("");
+  const [playerName, setPlayerName] = useState("");
 
-  const createRoom = () => {
+  const handleCreateRoom = async () => {
+    if (!playerName.trim()) {
+      toast({ title: "Please enter your name.", variant: 'destructive' });
+      return;
+    }
     const newRoomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: true };
+    await createGame(player, newRoomId);
+    sessionStorage.setItem('playerId', player.id);
     router.push(`/game/${newRoomId}`);
   };
 
-  const joinRoom = () => {
+  const handleJoinRoom = async () => {
+    if (!playerName.trim()) {
+        toast({ title: "Please enter your name.", variant: 'destructive' });
+        return;
+    }
     if (roomId.trim()) {
+      const player = { id: Date.now().toString(), name: playerName, score: 0 };
+      await addPlayerToGame(roomId.trim().toUpperCase(), player);
+      sessionStorage.setItem('playerId', player.id);
       router.push(`/game/${roomId.trim().toUpperCase()}`);
     }
   };
@@ -34,7 +53,14 @@ export function MainMenu() {
         <CardDescription className="text-lg">A game of wits and royalty. Who will reign supreme?</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 p-6">
-        <Button onClick={createRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground">
+        <Input
+          type="text"
+          placeholder="Enter Your Name"
+          value={playerName}
+          onChange={(e) => setPlayerName(e.target.value)}
+          className="text-center text-lg h-12"
+        />
+        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground">
           Create New Game
         </Button>
         <div className="flex items-center gap-2">
@@ -51,7 +77,7 @@ export function MainMenu() {
             className="text-center text-lg h-12"
             maxLength={6}
           />
-          <Button onClick={joinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground">
+          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground">
             Join Game
           </Button>
         </div>

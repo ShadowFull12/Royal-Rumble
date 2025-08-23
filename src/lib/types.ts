@@ -6,6 +6,7 @@ export interface Player {
   role?: Role;
   score: number;
   isHost?: boolean;
+  isYou?: boolean;
 }
 
 export interface RoundScore {
