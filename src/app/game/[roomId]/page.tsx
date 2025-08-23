@@ -14,15 +14,17 @@ import { getGameStream } from '@/services/gameService';
 import { GameState, Player } from '@/lib/types';
 
 export default function GamePage({ params }: { params: { roomId: string } }) {
+  const { roomId } = params;
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsub = getGameStream(params.roomId, (data) => {
+    if (!roomId) return;
+    const unsub = getGameStream(roomId, (data) => {
         setGameState(data);
     });
     return () => unsub();
-  }, [params.roomId]);
+  }, [roomId]);
 
   useEffect(() => {
     const storedPlayerId = sessionStorage.getItem('playerId');
@@ -40,7 +42,7 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
                 <RajaIcon className="w-8 h-8 text-primary" />
                 <h1 className="text-3xl font-headline text-primary">Royal Rumble</h1>
             </div>
-            <Badge variant="secondary" className="text-lg">Room: {params.roomId}</Badge>
+            <Badge variant="secondary" className="text-lg">Room: {roomId}</Badge>
           </div>
           <Separator className="my-4" />
         </CardHeader>
@@ -77,7 +79,7 @@ export default function GamePage({ params }: { params: { roomId: string } }) {
                     Since this is a UI scaffold, the full game logic is not implemented.
                     Click below to see a mock score screen.
                 </p>
-                <Link href={`/scores/${params.roomId}`}>
+                <Link href={`/scores/${roomId}`}>
                     <Button size="lg" className="bg-accent hover:bg-accent/90">
                         <Swords className="mr-2" />
                         View Final Scores
