@@ -1,38 +1,60 @@
 import { db } from '@/lib/firebase';
 import { GameState, Player } from '@/lib/types';
-import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, DocumentReference } from 'firebase/firestore';
 
 const gamesCollection = collection(db, 'games');
 
 export const createGame = async (player: Player): Promise<GameState> => {
-  const roomId = Math.random().toString(36).substring(2, 8).toUpperCase();
-  const newGame: GameState = {
-    roomId,
-    players: [{ ...player, isHost: true }],
-    currentRound: 1,
-    gamePhase: 'lobby',
-    scores: [],
-  };
-  const gameDoc = doc(db, 'games', roomId);
-  await setDoc(gameDoc, newGame);
-  return newGame;
+  try {
+    const roomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const gameDocRef = doc(db, 'games', roomId);
+    
+    const newGame: GameState = {
+      roomId,
+      players: [{ ...player, isHost: true }],
+      currentRound: 1,
+      gamePhase: 'lobby',
+      scores: [],
+    };
+    
+    await setDoc(gameDocRef, newGame);
+    console.log("Game created successfully with ID:", roomId);
+    return newGame;
+  } catch (error) {
+    console.error("Error creating game in Firestore: ", error);
+    throw new Error("Failed to create game. Please check Firestore security rules and configuration.");
+  }
 };
 
 export const getGameStream = (roomId: string, callback: (gameState: GameState | null) => void) => {
-  const gameDoc = doc(db, 'games', roomId);
-  return onSnapshot(gameDoc, (doc) => {
-    if (doc.exists()) {
-      callback(doc.data() as GameState);
+  const gameDocRef = doc(db, 'games', roomId);
+  const unsubscribe = onSnapshot(gameDocRef, (docSnap) => {
+    if (docSnap.exists()) {
+      callback(docSnap.data() as GameState);
     } else {
-      console.error("Game not found!");
+      console.warn(`Game with ID "${roomId}" not found.`);
       callback(null);
     }
+  }, (error) => {
+    console.error("Error listening to game stream: ", error);
+    callback(null);
   });
+  return unsubscribe;
 };
 
 export const addPlayerToGame = async (roomId: string, player: Player) => {
-    const gameDoc = doc(db, 'games', roomId);
-    await updateDoc(gameDoc, {
-        players: arrayUnion(player)
-    });
+    const gameDocRef = doc(db, 'games', roomId);
+    try {
+        await updateDoc(gameDocRef, {
+            players: arrayUnion(player)
+        });
+        console.log(`Player ${player.name} added to game ${roomId}`);
+    } catch (error) {
+        console.error(`Error adding player to game ${roomId}:`, error);
+        throw new Error("Failed to add player. The room may be full or does not exist.");
+    }
+};
+
+export const getGameRef = (roomId: string): DocumentReference => {
+    return doc(db, 'games', roomId);
 };

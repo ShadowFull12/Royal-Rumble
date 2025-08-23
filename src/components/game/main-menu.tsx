@@ -28,13 +28,13 @@ export function MainMenu() {
     }
     setIsCreating(true);
     try {
-      const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: true };
+      const player = { id: `${Date.now()}-${Math.random()}`, name: playerName.trim(), score: 0, isHost: true };
       const newGame = await createGame(player);
       sessionStorage.setItem('playerId', player.id);
       router.push(`/game/${newGame.roomId}`);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to create game:", error);
-      toast({ title: "Error creating game.", description: "Please try again.", variant: 'destructive' });
+      toast({ title: "Error creating game.", description: error.message || "Please try again.", variant: 'destructive' });
       setIsCreating(false);
     }
   };
@@ -56,16 +56,16 @@ export function MainMenu() {
         const gameSnap = await getDoc(gameDocRef);
 
         if (gameSnap.exists()) {
-          const player = { id: Date.now().toString(), name: playerName, score: 0, isHost: false };
+          const player = { id: `${Date.now()}-${Math.random()}`, name: playerName.trim(), score: 0, isHost: false };
           await addPlayerToGame(trimmedRoomId, player);
           sessionStorage.setItem('playerId', player.id);
           router.push(`/game/${trimmedRoomId}`);
         } else {
-            toast({ title: "Room not found.", variant: 'destructive' });
+            toast({ title: "Room not found.", description: "Please double-check the Room ID.", variant: 'destructive' });
         }
-    } catch (error) {
+    } catch (error: any) {
         console.error("Failed to join game:", error);
-        toast({ title: "Error joining game.", description: "Please try again.", variant: 'destructive' });
+        toast({ title: "Error joining game.", description: error.message || "Please try again.", variant: 'destructive' });
     } finally {
         setIsJoining(false);
     }
@@ -90,7 +90,7 @@ export function MainMenu() {
           className="text-center text-lg h-12"
           disabled={isCreating || isJoining}
         />
-        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isCreating}>
+        <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isCreating || isJoining}>
           {isCreating ? "Creating Game..." : "Create New Game"}
         </Button>
         <div className="flex items-center gap-2">
@@ -108,7 +108,7 @@ export function MainMenu() {
             maxLength={6}
             disabled={isCreating || isJoining}
           />
-          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground" disabled={isJoining}>
+          <Button onClick={handleJoinRoom} variant="outline" className="w-full py-6 text-lg border-accent text-accent hover:bg-accent hover:text-accent-foreground" disabled={isJoining || isCreating}>
             {isJoining ? "Joining Game..." : "Join Game"}
           </Button>
         </div>
