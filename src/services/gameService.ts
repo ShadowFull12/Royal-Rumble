@@ -103,7 +103,7 @@ export const startGame = async (roomId: string) => {
 
             transaction.update(gameDocRef, {
                 players: updatedPlayers,
-                gamePhase: 'role-assignment',
+                gamePhase: 'guessing', // Directly move to guessing
                 currentRound: game.currentRound + 1,
                 mantriGuess: null, // Reset any previous guess
             });
