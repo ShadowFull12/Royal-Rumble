@@ -66,7 +66,7 @@ export function RoleCard({ role, isRevealed }: RoleCardProps) {
           <Card className="flex flex-col items-center justify-center w-full h-full bg-accent text-accent-foreground border-2 border-accent-foreground/50 shadow-lg">
             <CardContent className="p-6 text-center">
               <p className="text-2xl font-bold font-headline">Your Role</p>
-              <p className="text-sm">Click to reveal</p>
+              <p className="text-sm">Revealing in...</p>
             </CardContent>
           </Card>
         </div>

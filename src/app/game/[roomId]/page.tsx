@@ -63,10 +63,11 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       // Reset reveal state when a new round starts (back in role-assignment) or if game goes to lobby
       if (data?.gamePhase === 'role-assignment' || data?.gamePhase === 'lobby') {
         if (hasRevealed) setHasRevealed(false);
+        if (countdown !== null) setCountdown(null);
       }
     });
     return () => unsub();
-  }, [roomId, router, toast, hasRevealed]);
+  }, [roomId, router, toast, hasRevealed, countdown]);
 
   useEffect(() => {
     if (gameState?.gamePhase === 'role-assignment' && !hasRevealed && countdown === null) {
@@ -196,9 +197,14 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
               <p className="text-4xl font-bold animate-ping">{countdown}</p>
             )}
 
-            {countdown === 0 && (
+            {countdown === 0 && !hasRevealed && (
+                <p className="text-muted-foreground mb-6 text-xl">Revealing roles...</p>
+            )}
+            
+            {hasRevealed && (
                 <p className="text-muted-foreground mb-6 text-xl">Your role has been revealed!</p>
             )}
+
 
             <div className="mt-4">
                 {you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />}
