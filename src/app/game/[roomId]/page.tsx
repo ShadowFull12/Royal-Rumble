@@ -28,7 +28,6 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   useEffect(() => {
     if (!roomId) return;
 
-    // Check if player exists in session storage, if not, redirect to home
     const storedPlayerId = sessionStorage.getItem('playerId');
     if (!storedPlayerId) {
         toast({ title: "Error", description: "Player information not found. Returning to main menu.", variant: 'destructive' });
@@ -38,7 +37,6 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     setCurrentPlayerId(storedPlayerId);
 
     const unsub = getGameStream(roomId, (data) => {
-      // If game data is null (e.g., host left and deleted game), redirect
       if (!data) {
         toast({ title: "Game Over", description: "The game room no longer exists.", variant: 'destructive' });
         sessionStorage.clear();
@@ -48,7 +46,6 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       
       const amIStillInGame = data.players.some(p => p.id === storedPlayerId);
 
-      // If current player is no longer in the player list, redirect
       if (storedPlayerId && !amIStillInGame) {
         toast({ title: "Removed from game", description: "You have been removed from the game.", variant: 'destructive'});
         sessionStorage.clear();
@@ -57,40 +54,44 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       }
 
       setGameState(data);
+
       if (data?.gamePhase === 'end') {
         router.push(`/scores/${roomId}`);
       }
-      // Reset reveal state when a new round starts (back in role-assignment) or if game goes to lobby
+      
       if (data?.gamePhase === 'role-assignment' || data?.gamePhase === 'lobby') {
-        if (hasRevealed) setHasRevealed(false);
-        if (countdown !== null) setCountdown(null);
+        setHasRevealed(false);
+        setCountdown(null);
       }
     });
+
     return () => unsub();
-  }, [roomId, router, toast, hasRevealed, countdown]);
+  }, [roomId, router, toast]);
 
   useEffect(() => {
     if (gameState?.gamePhase === 'role-assignment' && !hasRevealed && countdown === null) {
       setCountdown(3);
     }
   }, [gameState?.gamePhase, hasRevealed, countdown]);
-
+  
   useEffect(() => {
-    if (countdown === null || countdown < 0) return;
+    if (countdown === null) return;
 
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
       return () => clearTimeout(timer);
-    } else { // countdown is 0
+    } 
+    
+    if (countdown === 0) {
       setHasRevealed(true);
-      // Wait a moment after reveal before marking as ready
       const readyTimer = setTimeout(() => {
         if (currentPlayerId) {
           playerReady(roomId, currentPlayerId).catch(error => {
+            console.error("Error setting player ready:", error);
             toast({ title: "Error", description: "Could not confirm ready status.", variant: 'destructive' });
           });
         }
-      }, 4000); // 4 second pause after reveal
+      }, 4000); 
       return () => clearTimeout(readyTimer);
     }
   }, [countdown, currentPlayerId, roomId, toast]);
@@ -122,7 +123,6 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   const handleLeaveGame = async () => {
     if (!currentPlayerId) return;
     setIsProcessing(true);
-    // Clear session storage immediately to prevent race conditions on re-render
     sessionStorage.clear();
     try {
         await removePlayer(roomId, currentPlayerId);
