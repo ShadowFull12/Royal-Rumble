@@ -45,8 +45,10 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
         return;
       }
       
+      const amIStillInGame = data.players.some(p => p.id === storedPlayerId);
+
       // If current player is no longer in the player list, redirect
-      if (storedPlayerId && !data.players.some(p => p.id === storedPlayerId)) {
+      if (storedPlayerId && !amIStillInGame) {
         toast({ title: "Removed from game", description: "You have been removed from the game.", variant: 'destructive'});
         sessionStorage.clear();
         router.push('/');
@@ -59,11 +61,11 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       }
       // Reset reveal state when a new round starts (back in role-assignment) or if game goes to lobby
       if (data?.gamePhase === 'role-assignment' || data?.gamePhase === 'lobby') {
-        setHasRevealed(false);
+        if (hasRevealed) setHasRevealed(false);
       }
     });
     return () => unsub();
-  }, [roomId, router, toast]);
+  }, [roomId, router, toast, hasRevealed]);
 
 
   const handleStartGame = async () => {
@@ -93,9 +95,10 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     if(currentPlayerId && !hasRevealed) {
       setIsProcessing(true);
       try {
-        await playerReady(roomId, currentPlayerId);
         setHasRevealed(true); 
+        await playerReady(roomId, currentPlayerId);
       } catch (error: any) {
+        setHasRevealed(false); // Revert on error
         toast({ title: "Error", description: "Could not confirm ready status.", variant: 'destructive' });
       } finally {
         setIsProcessing(false);
@@ -106,13 +109,16 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   const handleLeaveGame = async () => {
     if (!currentPlayerId) return;
     setIsProcessing(true);
+    // Clear session storage immediately to prevent race conditions on re-render
+    sessionStorage.clear();
     try {
         await removePlayer(roomId, currentPlayerId);
-        sessionStorage.clear();
         router.push('/');
     } catch(error: any) {
         toast({ title: "Error leaving game", description: error.message, variant: 'destructive' });
         setIsProcessing(false);
+        // If error, the player might still be in the game, so we might need to re-set sessionStorage.
+        // For simplicity, we'll let the user re-login.
     }
   }
 
@@ -156,16 +162,15 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
                 <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Role Assignment</h2>
                 <p className="text-muted-foreground mb-6">Your role has been assigned. Click the card to reveal your destiny.</p>
                 <div onClick={handleRevealCard} className="cursor-pointer">
-                    {you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />}
+                    {isProcessing ? <Loader2 className="mt-4 h-6 w-6 animate-spin" /> : (you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />) }
                 </div>
-                 {isProcessing && <Loader2 className="mt-4 h-6 w-6 animate-spin" />}
             </div>
         )
      }
      
      return (
         <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Roles Revealed</h2>
+            <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Role Revealed</h2>
             <p className="text-muted-foreground mb-6">You have seen your role. The game will begin when all players are ready.</p>
             
             <div className="flex flex-col items-center gap-4">

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,14 @@ export function MainMenu() {
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
 
+  // Clear any stale player session when the main menu loads
+  useEffect(() => {
+    if (sessionStorage.getItem('playerId')) {
+      sessionStorage.removeItem('playerId');
+    }
+  }, []);
+
+
   const handleCreateRoom = async () => {
     if (!playerName.trim()) {
       toast({ title: "Please enter your name.", variant: 'destructive' });
@@ -30,6 +38,8 @@ export function MainMenu() {
     }
     setIsCreating(true);
     try {
+      // Ensure stale data is cleared before creating a new game
+      sessionStorage.clear(); 
       const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: true };
       sessionStorage.setItem('playerId', player.id);
       const newGame = await createGame(player);
@@ -37,6 +47,7 @@ export function MainMenu() {
     } catch (error: any) {
       console.error("Failed to create game:", error);
       toast({ title: "Error creating game.", description: error.message || "Please try again.", variant: 'destructive' });
+      sessionStorage.clear(); // Clean up on failure
     } finally {
         setIsCreating(false);
     }
@@ -55,6 +66,8 @@ export function MainMenu() {
 
     setIsJoining(true);
     try {
+        // Ensure stale data is cleared before joining
+        sessionStorage.clear();
         const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: false };
         sessionStorage.setItem('playerId', player.id);
         await addPlayerToGame(trimmedRoomId, player);
@@ -63,7 +76,7 @@ export function MainMenu() {
         console.error("Failed to join game:", error);
         toast({ title: "Error joining game.", description: error.message || "Please try again.", variant: 'destructive' });
         // Clear session storage if join fails
-        sessionStorage.removeItem('playerId');
+        sessionStorage.clear();
     } finally {
         setIsJoining(false);
     }

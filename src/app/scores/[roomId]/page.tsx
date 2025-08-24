@@ -38,11 +38,11 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
                 return;
             }
              // If player is no longer in the game, redirect home
-            if (storedPlayerId && !data.players.some(p => p.id === storedPlayerId)) {
+            const amIStillInGame = data.players.some(p => p.id === storedPlayerId);
+            if (storedPlayerId && !amIStillInGame) {
                 toast({ title: "Left the game", description: "Returning to main menu."});
                 sessionStorage.clear();
                 router.push('/');
-                setGameState(null); // Clear state after leaving
                 return;
             }
             // If game is reset, go back to game page
@@ -69,9 +69,10 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
     const handleLeaveGame = async () => {
         if (!currentPlayerId) return;
         setIsProcessing(true);
+        // Clear session storage immediately to prevent race conditions on re-render
+        sessionStorage.clear();
         try {
             await removePlayer(roomId, currentPlayerId);
-            sessionStorage.clear();
             router.push('/');
         } catch(error: any) {
             toast({ title: "Error leaving game", description: error.message, variant: 'destructive' });
