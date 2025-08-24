@@ -16,8 +16,7 @@ import { Crown, Loader2, Swords, Users, UserCheck, UserX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 
-export default function GamePage({ params }: { params: { roomId: string } }) {
-  const { roomId } = params;
+export default function GamePage({ params: { roomId } }: { params: { roomId: string } }) {
   const router = useRouter();
   const { toast } = useToast();
   const [gameState, setGameState] = useState<GameState | null>(null);
