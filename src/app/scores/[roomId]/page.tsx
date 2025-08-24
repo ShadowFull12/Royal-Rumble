@@ -42,6 +42,7 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
                 toast({ title: "Left the game", description: "Returning to main menu."});
                 sessionStorage.clear();
                 router.push('/');
+                setGameState(null); // Clear state after leaving
                 return;
             }
             // If game is reset, go back to game page
