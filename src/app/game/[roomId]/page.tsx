@@ -31,7 +31,8 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       if (data?.gamePhase === 'end') {
         router.push(`/scores/${roomId}`);
       }
-      if (data?.gamePhase === 'lobby') {
+      // Reset reveal state when a new round starts (back in role-assignment) or if game goes to lobby
+      if (data?.gamePhase === 'role-assignment' || data?.gamePhase === 'lobby') {
         setIsRevealed(false);
       }
     });
@@ -130,7 +131,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
             <p className="text-muted-foreground mb-6">You have seen your role. The game will begin when all players are ready.</p>
             
             <div className="flex flex-col items-center gap-4">
-                <RoleCard role={you!.role!} isRevealed={true} />
+                {you?.role && <RoleCard role={you.role} isRevealed={true} />}
                 <p className='mt-4 text-lg animate-pulse text-muted-foreground'>Waiting for all players to reveal their cards... ({gameState?.readyPlayers.length}/{players.length})</p>
                 {gameState?.readyPlayers.length === players.length && <p className="text-lg text-accent animate-pulse">Proceeding to guessing...</p>}
             </div>
