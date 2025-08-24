@@ -21,7 +21,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   const { toast } = useToast();
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
-  const [isRevealed, setIsRevealed] = useState(false);
+  const [hasRevealed, setHasRevealed] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       }
       // Reset reveal state when a new round starts (back in role-assignment) or if game goes to lobby
       if (data?.gamePhase === 'role-assignment' || data?.gamePhase === 'lobby') {
-        setIsRevealed(false);
+        setHasRevealed(false);
       }
     });
     return () => unsub();
@@ -68,13 +68,12 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   };
   
   const handleRevealCard = async () => {
-    if(currentPlayerId && !isRevealed) {
-      setIsRevealed(true);
+    if(currentPlayerId && !hasRevealed) {
       try {
         await playerReady(roomId, currentPlayerId);
+        setHasRevealed(true); // Only set to revealed after successful server update
       } catch (error: any) {
         toast({ title: "Error", description: "Could not confirm ready status.", variant: 'destructive' });
-        setIsRevealed(false); // Revert state if error
       }
     }
   };
@@ -113,13 +112,13 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   );
 
   const renderRoleAssignment = () => {
-     if (!isRevealed) {
+     if (!hasRevealed) {
         return (
             <div className="text-center mb-8 flex flex-col items-center">
                 <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Role Assignment</h2>
                 <p className="text-muted-foreground mb-6">Your role has been assigned. Click the card to reveal your destiny.</p>
                 <div onClick={handleRevealCard} className="cursor-pointer">
-                    {you?.role && <RoleCard role={you.role} isRevealed={isRevealed} />}
+                    {you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />}
                 </div>
             </div>
         )
