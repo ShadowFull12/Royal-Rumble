@@ -71,7 +71,7 @@ export function MainMenu() {
           <Swords className="w-10 h-10 text-accent" />
         </div>
         <CardTitle className="text-5xl font-headline text-primary">Royal Rumble</CardTitle>
-        <CardDescription className="text-lg">A game of wits and royalty. Who will reign supreme?</CardDescription>
+        <CardDescription className="text-lg text-muted-foreground">A game of wits and royalty. Who will reign supreme?</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 p-6">
         <Input
@@ -79,7 +79,7 @@ export function MainMenu() {
           placeholder="Enter Your Name"
           value={playerName}
           onChange={(e) => setPlayerName(e.target.value)}
-          className="text-center text-lg h-12"
+          className="text-center text-lg h-12 bg-background/50"
           disabled={isCreating || isJoining}
         />
         <Button onClick={handleCreateRoom} className="w-full py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isCreating || isJoining || !playerName}>
@@ -96,7 +96,7 @@ export function MainMenu() {
             placeholder="Enter Room ID"
             value={roomId}
             onChange={(e) => setRoomId(e.target.value.toUpperCase())}
-            className="text-center text-lg h-12"
+            className="text-center text-lg h-12 bg-background/50"
             maxLength={6}
             disabled={isCreating || isJoining}
           />

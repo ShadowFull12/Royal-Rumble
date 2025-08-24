@@ -103,7 +103,7 @@ export const startGame = async (roomId: string) => {
 
             transaction.update(gameDocRef, {
                 players: updatedPlayers,
-                gamePhase: 'guessing', // Directly move to guessing
+                gamePhase: 'role-assignment',
                 currentRound: game.currentRound + 1,
                 mantriGuess: null, // Reset any previous guess
             });
@@ -112,6 +112,13 @@ export const startGame = async (roomId: string) => {
         console.error("Error starting game:", error);
         throw new Error(typeof error === 'string' ? error : "Failed to start game.");
     }
+};
+
+export const proceedToGuessing = async (roomId: string) => {
+    const gameDocRef = doc(db, 'games', roomId);
+    await updateDoc(gameDocRef, {
+        gamePhase: 'guessing'
+    });
 };
 
 

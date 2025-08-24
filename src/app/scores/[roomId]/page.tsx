@@ -52,23 +52,23 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
             <Card className="w-full max-w-4xl shadow-2xl bg-card/80 backdrop-blur-sm border-primary/20">
                 <CardHeader className="text-center">
                     <CardTitle className="text-4xl font-headline text-primary">Final Scores</CardTitle>
-                    <CardDescription className="text-md">Room: {params.roomId}</CardDescription>
+                    <CardDescription className="text-md text-muted-foreground">Room: {params.roomId}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {winner && (
                          <div className="text-center mb-6 p-4 bg-primary/10 rounded-lg">
-                            <h3 className="text-xl font-bold">Congratulations!</h3>
+                            <h3 className="text-xl font-bold text-accent">Congratulations!</h3>
                             <div className="flex justify-center items-center gap-2 mt-2">
-                               <Crown className="w-8 h-8 text-yellow-500" />
+                               <Crown className="w-8 h-8 text-yellow-400" />
                                <p className="text-2xl font-bold text-primary">{winner.name} is the Royal Rumble Champion!</p>
-                               <Crown className="w-8 h-8 text-yellow-500" />
+                               <Crown className="w-8 h-8 text-yellow-400" />
                             </div>
                             <p className="text-xl font-semibold mt-1">Final Score: {winner.score}</p>
                         </div>
                     )}
                     <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow className="hover:bg-transparent">
                                 <TableHead className="font-bold w-[150px]">Player</TableHead>
                                 {Array.from({ length: 10 }, (_, i) => i + 1).map(roundNum => (
                                     <TableHead key={roundNum} className="text-center font-bold">R{roundNum}</TableHead>
@@ -78,7 +78,7 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
                         </TableHeader>
                         <TableBody>
                             {finalPlayers.map(player => (
-                                <TableRow key={player.id} className={player.id === winner?.id ? "bg-primary/20" : ""}>
+                                <TableRow key={player.id} className={`hover:bg-primary/10 ${player.id === winner?.id ? "bg-primary/20" : ""}`}>
                                     <TableCell className="font-medium">{player.name}</TableCell>
                                     {Array.from({ length: 10 }, (_, i) => i).map(index => {
                                         const roundData = gameState.roundHistory.find(r => r.round === index + 1);
@@ -96,7 +96,7 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
                     </Table>
                 </CardContent>
                 <CardFooter className="flex justify-center">
-                     <Button size="lg" variant="outline" onClick={handlePlayAgain}>
+                     <Button size="lg" variant="outline" onClick={handlePlayAgain} className="border-accent text-accent hover:bg-accent hover:text-accent-foreground">
                        <Home className="mr-2" />
                         Play Again
                     </Button>
