@@ -5,33 +5,70 @@ import { useEffect, useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Crown, Home, Loader2 } from "lucide-react";
-import Link from "next/link";
-import { getGameStream } from '@/services/gameService';
-import { GameState, Player, RoundHistory } from '@/lib/types';
+import { Crown, Home, Loader2, PartyPopper, DoorOpen } from "lucide-react";
+import { getGameStream, resetGame, removePlayer } from '@/services/gameService';
+import { GameState, Player } from '@/lib/types';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
+
 
 export default function ScoresPage({ params }: { params: { roomId: string } }) {
     const { roomId } = params;
     const router = useRouter();
+    const { toast } = useToast();
     const [gameState, setGameState] = useState<GameState | null>(null);
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
 
     useEffect(() => {
         if (!roomId) return;
+        const storedPlayerId = sessionStorage.getItem('playerId');
+        setCurrentPlayerId(storedPlayerId);
+
         const unsub = getGameStream(roomId, (data) => {
-            if (data?.gamePhase === 'end') {
-                setGameState(data);
-                unsub(); // Unsubscribe once we have the final 'end' state
-            } else {
-                 setGameState(data);
+            if (!data) {
+                toast({ title: "Game Over", description: "The game room no longer exists." });
+                router.push('/');
+                return;
             }
+             // If player is no longer in the game, redirect home
+            if (storedPlayerId && !data.players.some(p => p.id === storedPlayerId)) {
+                toast({ title: "Left the game", description: "Returning to main menu."});
+                router.push('/');
+                return;
+            }
+            // If game is reset, go back to game page
+            if (data.gamePhase === 'lobby' && gameState?.gamePhase === 'end') {
+                router.push(`/game/${roomId}`);
+            }
+
+            setGameState(data);
         });
         return () => unsub();
-    }, [roomId]);
+    }, [roomId, router, toast, gameState]);
 
-    const handlePlayAgain = () => {
-        sessionStorage.clear();
-        router.push('/');
+    const handlePlayAgain = async () => {
+        setIsProcessing(true);
+        try {
+            await resetGame(roomId);
+            // The useEffect will handle the redirect
+        } catch(error: any) {
+            toast({ title: "Error", description: `Could not start a new game: ${error.message}`, variant: 'destructive' });
+            setIsProcessing(false);
+        }
+    };
+
+    const handleLeaveGame = async () => {
+        if (!currentPlayerId) return;
+        setIsProcessing(true);
+        try {
+            await removePlayer(roomId, currentPlayerId);
+            sessionStorage.clear();
+            router.push('/');
+        } catch(error: any) {
+            toast({ title: "Error leaving game", description: error.message, variant: 'destructive' });
+            setIsProcessing(false);
+        }
     }
 
     if (!gameState) {
@@ -46,6 +83,7 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
     // Sort players by final score
     const finalPlayers = [...gameState.players].sort((a, b) => b.score - a.score);
     const winner = finalPlayers[0];
+    const isHost = gameState.players.find(p => p.id === currentPlayerId)?.isHost ?? false;
 
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4 sm:p-6 md:p-8">
@@ -85,23 +123,33 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
                                         const score = roundData ? roundData.scores[player.id] : '-';
                                         return (
                                            <TableCell key={`${player.id}-round-${index + 1}`} className="text-center">
-                                                {score}
+                                                {score ?? '-'}
                                            </TableCell>
                                         )
                                     })}
                                     <TableCell className="text-right font-bold">{player.score}</TableCell>
-                                </TableRow>
+                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
                 </CardContent>
-                <CardFooter className="flex justify-center">
-                     <Button size="lg" variant="outline" onClick={handlePlayAgain} className="border-accent text-accent hover:bg-accent hover:text-accent-foreground">
-                       <Home className="mr-2" />
-                        Play Again
+                <CardFooter className="flex justify-center gap-4">
+                     {isHost ? (
+                         <Button size="lg" onClick={handlePlayAgain} disabled={isProcessing} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                           {isProcessing ? <Loader2 className="mr-2 animate-spin"/> : <PartyPopper className="mr-2" />}
+                           Play Again
+                         </Button>
+                     ) : (
+                         <p className="text-muted-foreground">Waiting for host to start a new game...</p>
+                     )}
+                     <Button size="lg" variant="outline" onClick={handleLeaveGame} disabled={isProcessing} className="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground">
+                       <DoorOpen className="mr-2" />
+                        Leave Game
                     </Button>
                 </CardFooter>
             </Card>
         </div>
     );
 }
+
+    

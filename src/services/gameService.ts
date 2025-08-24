@@ -1,7 +1,7 @@
 
 import { db } from '@/lib/firebase';
 import { GameState, Player, Role } from '@/lib/types';
-import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, DocumentReference, runTransaction } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, DocumentReference, runTransaction, arrayRemove, deleteDoc } from 'firebase/firestore';
 
 const gamesCollection = collection(db, 'games');
 const MAX_ROUNDS = 10;
@@ -90,7 +90,7 @@ export const startGame = async (roomId: string) => {
 
             const players = game.players;
             
-            if (players.length !== 4) {
+            if (players.length < 4) { // Allow starting with less than 4 for testing, but ideally should be 4
                 throw "Game requires exactly 4 players to start.";
             }
 
@@ -125,7 +125,6 @@ export const playerReady = async (roomId: string, playerId: string) => {
 
             const game = gameSnap.data() as GameState;
             
-            // Prevent adding duplicate ready players
             if(game.readyPlayers.includes(playerId)) return;
             
             const newReadyPlayers = [...game.readyPlayers, playerId];
@@ -134,7 +133,6 @@ export const playerReady = async (roomId: string, playerId: string) => {
                 readyPlayers: newReadyPlayers
             });
             
-            // If all players are ready, move to guessing phase
             if (newReadyPlayers.length === game.players.length) {
                  transaction.update(gameDocRef, { gamePhase: 'guessing' });
             }
@@ -199,12 +197,15 @@ export const submitGuess = async (roomId: string, mantriId: string, guessedPlaye
 
             transaction.update(gameDocRef, {
                 players: updatedPlayers,
-                gamePhase: isGameOver ? 'end' : 'reveal',
-                readyPlayers: [], // Reset for next round or end of game
+                gamePhase: 'reveal',
+                readyPlayers: [], 
                 mantriGuess: { mantriId, guessedPlayerId },
                 scores: arrayUnion(roundScores),
                 roundHistory: arrayUnion(newRoundHistory)
             });
+
+            // A separate update after a short delay could move to the next phase
+            // For now, let host control next round
         });
     } catch (error) {
         console.error("Error submitting guess:", error);
@@ -212,7 +213,69 @@ export const submitGuess = async (roomId: string, mantriId: string, guessedPlaye
     }
 };
 
+export const removePlayer = async (roomId: string, playerId: string) => {
+    const gameDocRef = doc(db, 'games', roomId);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const gameSnap = await transaction.get(gameDocRef);
+            if (!gameSnap.exists()) return;
+
+            const gameData = gameSnap.data() as GameState;
+            const playerToRemove = gameData.players.find(p => p.id === playerId);
+            if (!playerToRemove) return;
+
+            if (playerToRemove.isHost) {
+                // If the host leaves, delete the entire game
+                transaction.delete(gameDocRef);
+            } else {
+                // Otherwise, just remove the player
+                transaction.update(gameDocRef, {
+                    players: arrayRemove(playerToRemove)
+                });
+            }
+        });
+    } catch (error) {
+        console.error("Error removing player:", error);
+        throw new Error("Failed to remove player.");
+    }
+};
+
+
+export const resetGame = async (roomId: string) => {
+    const gameDocRef = doc(db, 'games', roomId);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const gameSnap = await transaction.get(gameDocRef);
+            if (!gameSnap.exists()) throw new Error("Game not found.");
+
+            const game = gameSnap.data() as GameState;
+
+            // Reset player scores but keep players
+            const resetPlayers = game.players.map(p => ({
+                ...p,
+                score: 0,
+                role: undefined,
+            }));
+
+            transaction.update(gameDocRef, {
+                players: resetPlayers,
+                currentRound: 0,
+                gamePhase: 'lobby',
+                roundHistory: [],
+                scores: [],
+                readyPlayers: [],
+                mantriGuess: null,
+            });
+        });
+    } catch (error) {
+        console.error("Error resetting game:", error);
+        throw new Error("Failed to reset the game for a new match.");
+    }
+};
+
 
 export const getGameRef = (getGameRef: any, roomId: string): DocumentReference => {
     return doc(db, 'games', roomId);
 };
+
+    

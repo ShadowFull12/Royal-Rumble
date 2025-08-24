@@ -10,9 +10,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { RajaIcon } from "@/components/icons/raja-icon";
 import { RoleCard } from '@/components/game/role-card';
-import { getGameStream, startGame, submitGuess, playerReady } from '@/services/gameService';
+import { getGameStream, startGame, submitGuess, playerReady, removePlayer } from '@/services/gameService';
 import { GameState, Player } from '@/lib/types';
-import { Crown, Loader2, Swords, Users, UserCheck, UserX } from 'lucide-react';
+import { Crown, DoorOpen, Loader2, Swords, Users, UserCheck, UserX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 
@@ -26,7 +26,31 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
 
   useEffect(() => {
     if (!roomId) return;
+
+    // Check if player exists in session storage, if not, redirect to home
+    const storedPlayerId = sessionStorage.getItem('playerId');
+    if (!storedPlayerId) {
+        toast({ title: "Error", description: "Player information not found. Returning to main menu.", variant: 'destructive' });
+        router.push('/');
+        return;
+    }
+    setCurrentPlayerId(storedPlayerId);
+
     const unsub = getGameStream(roomId, (data) => {
+      // If game data is null (e.g., host left and deleted game), redirect
+      if (!data) {
+        toast({ title: "Game Over", description: "The game room no longer exists.", variant: 'destructive' });
+        router.push('/');
+        return;
+      }
+      
+      // If current player is no longer in the player list, redirect
+      if (storedPlayerId && !data.players.some(p => p.id === storedPlayerId)) {
+        toast({ title: "Removed from game", description: "You have been removed from the game.", variant: 'destructive'});
+        router.push('/');
+        return;
+      }
+
       setGameState(data);
       if (data?.gamePhase === 'end') {
         router.push(`/scores/${roomId}`);
@@ -37,12 +61,8 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       }
     });
     return () => unsub();
-  }, [roomId, router]);
+  }, [roomId, router, toast]);
 
-  useEffect(() => {
-    const storedPlayerId = sessionStorage.getItem('playerId');
-    setCurrentPlayerId(storedPlayerId);
-  }, []);
 
   const handleStartGame = async () => {
     setIsProcessing(true);
@@ -69,14 +89,30 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   
   const handleRevealCard = async () => {
     if(currentPlayerId && !hasRevealed) {
+      setIsProcessing(true);
       try {
         await playerReady(roomId, currentPlayerId);
-        setHasRevealed(true); // Only set to revealed after successful server update
+        setHasRevealed(true); 
       } catch (error: any) {
         toast({ title: "Error", description: "Could not confirm ready status.", variant: 'destructive' });
+      } finally {
+        setIsProcessing(false);
       }
     }
   };
+
+  const handleLeaveGame = async () => {
+    if (!currentPlayerId) return;
+    setIsProcessing(true);
+    try {
+        await removePlayer(roomId, currentPlayerId);
+        sessionStorage.clear();
+        router.push('/');
+    } catch(error: any) {
+        toast({ title: "Error leaving game", description: error.message, variant: 'destructive' });
+        setIsProcessing(false);
+    }
+  }
 
   const players = gameState?.players.map(p => ({ ...p, isYou: p.id === currentPlayerId })) ?? [];
   const you = players.find(p => p.isYou);
@@ -104,7 +140,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
         <CardFooter className='justify-center'>
           <Button size="lg" onClick={handleStartGame} disabled={isProcessing || players.length < 4} className="bg-primary hover:bg-primary/90 text-primary-foreground">
             {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Swords className="mr-2" />}
-            {players.length === 4 ? "Start Game" : `Need ${4-players.length} more players`}
+            {players.length < 4 ? `Need ${4-players.length} more players` : "Start Game"}
           </Button>
         </CardFooter>
       )}
@@ -120,6 +156,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
                 <div onClick={handleRevealCard} className="cursor-pointer">
                     {you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />}
                 </div>
+                 {isProcessing && <Loader2 className="mt-4 h-6 w-6 animate-spin" />}
             </div>
         )
      }
@@ -323,7 +360,13 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
               <RajaIcon className="w-8 h-8 text-primary" />
               <h1 className="text-3xl font-headline text-primary">Royal Rumble</h1>
             </div>
-            <Badge variant="secondary" className="text-lg">Room: {roomId}</Badge>
+            <div className="flex items-center gap-2">
+                <Badge variant="secondary" className="text-lg">Room: {roomId}</Badge>
+                <Button variant="destructive" size="sm" onClick={handleLeaveGame} disabled={isProcessing}>
+                    <DoorOpen className="mr-2 h-4 w-4" />
+                    Leave
+                </Button>
+            </div>
           </div>
            {gameState && gameState.gamePhase !== 'lobby' && (
                 <p className="font-bold text-lg">Round {gameState.currentRound}/10</p>
@@ -337,3 +380,5 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     </div>
   );
 }
+
+    
