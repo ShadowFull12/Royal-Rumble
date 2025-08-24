@@ -12,7 +12,7 @@ import { RajaIcon } from "@/components/icons/raja-icon";
 import { RoleCard } from '@/components/game/role-card';
 import { getGameStream, startGame, submitGuess, playerReady, removePlayer } from '@/services/gameService';
 import { GameState, Player } from '@/lib/types';
-import { Crown, DoorOpen, Loader2, Swords, Users, UserCheck, UserX } from 'lucide-react';
+import { Crown, DoorOpen, Loader2, Swords, Users, UserCheck, UserX, XCircle, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 
@@ -117,9 +117,24 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     } catch(error: any) {
         toast({ title: "Error leaving game", description: error.message, variant: 'destructive' });
         setIsProcessing(false);
-        // If error, the player might still be in the game, so we might need to re-set sessionStorage.
-        // For simplicity, we'll let the user re-login.
     }
+  }
+
+  const handleRemovePlayer = async (playerIdToRemove: string) => {
+      setIsProcessing(true);
+      try {
+          await removePlayer(roomId, playerIdToRemove);
+          toast({title: "Player Removed", description: "The player has been removed from the lobby."});
+      } catch (error: any) {
+          toast({title: "Error", description: `Could not remove player: ${error.message}`, variant: "destructive"})
+      } finally {
+          setIsProcessing(false);
+      }
+  }
+
+  const handleCopyRoomId = () => {
+    navigator.clipboard.writeText(roomId);
+    toast({ title: "Copied!", description: "Room ID copied to clipboard." });
   }
 
   const players = gameState?.players.map(p => ({ ...p, isYou: p.id === currentPlayerId })) ?? [];
@@ -132,10 +147,15 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
         <CardTitle className="flex items-center gap-2"><Users /> Players in Lobby ({players.length}/4)</CardTitle>
         <CardDescription>Waiting for the host to start the game.</CardDescription>
       </CardHeader>
-      <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {players.map(player => (
-          <div key={player.id} className="flex flex-col items-center gap-2 p-2 rounded-lg bg-background/70">
-            <Avatar>
+          <div key={player.id} className="relative flex flex-col items-center gap-2 p-4 rounded-lg bg-background/70 border border-border">
+             {isHost && !player.isHost && (
+                 <Button variant="ghost" size="icon" className="absolute top-1 right-1 h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => handleRemovePlayer(player.id)}>
+                    <XCircle className="h-4 w-4" />
+                 </Button>
+             )}
+            <Avatar className="w-12 h-12">
               <AvatarImage src={`https://placehold.co/40x40.png`} data-ai-hint="avatar" />
               <AvatarFallback>{player.name.charAt(0)}</AvatarFallback>
             </Avatar>
@@ -189,7 +209,6 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     const knownPlayers = new Map<string, string>();
     const unknownPlayers: Player[] = [];
     
-    // Logic for who sees what
     const raja = players.find(p => p.role === 'Raja');
     const mantri = players.find(p => p.role === 'Mantri');
     const sipahi = players.find(p => p.role === 'Sipahi');
@@ -368,7 +387,10 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
               <h1 className="text-3xl font-headline text-primary">Royal Rumble</h1>
             </div>
             <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-lg">Room: {roomId}</Badge>
+                <Button variant="ghost" size="sm" onClick={handleCopyRoomId} className="flex items-center gap-2">
+                    <Badge variant="secondary" className="text-lg cursor-pointer">Room: {roomId}</Badge>
+                    <Copy className="h-4 w-4" />
+                </Button>
                 <Button variant="destructive" size="sm" onClick={handleLeaveGame} disabled={isProcessing}>
                     <DoorOpen className="mr-2 h-4 w-4" />
                     Leave
@@ -387,3 +409,5 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     </div>
   );
 }
+
+    
