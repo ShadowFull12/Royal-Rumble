@@ -25,6 +25,7 @@ export interface RoundHistory {
 export interface GameState {
   roomId: string;
   players: Player[];
+  readyPlayers: string[]; // List of player IDs who are ready for the next phase
   currentRound: number;
   gamePhase: 'lobby' | 'role-assignment' | 'guessing' | 'reveal' | 'scores' | 'end';
   mantriGuess?: { mantriId: string; guessedPlayerId: string };

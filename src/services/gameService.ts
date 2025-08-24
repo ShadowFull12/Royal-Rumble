@@ -14,6 +14,7 @@ export const createGame = async (player: Player): Promise<GameState> => {
     const newGame: GameState = {
       roomId,
       players: [{ ...player, isHost: true }],
+      readyPlayers: [],
       currentRound: 0,
       gamePhase: 'lobby',
       scores: [],
@@ -105,6 +106,7 @@ export const startGame = async (roomId: string) => {
                 players: updatedPlayers,
                 gamePhase: 'role-assignment',
                 currentRound: game.currentRound + 1,
+                readyPlayers: [], // Reset ready players for the new round
                 mantriGuess: null, // Reset any previous guess
             });
         });
@@ -114,11 +116,33 @@ export const startGame = async (roomId: string) => {
     }
 };
 
-export const proceedToGuessing = async (roomId: string) => {
+export const playerReady = async (roomId: string, playerId: string) => {
     const gameDocRef = doc(db, 'games', roomId);
-    await updateDoc(gameDocRef, {
-        gamePhase: 'guessing'
-    });
+    try {
+        await runTransaction(db, async (transaction) => {
+            const gameSnap = await transaction.get(gameDocRef);
+            if (!gameSnap.exists()) throw "Game not found!";
+
+            const game = gameSnap.data() as GameState;
+            
+            // Prevent adding duplicate ready players
+            if(game.readyPlayers.includes(playerId)) return;
+            
+            const newReadyPlayers = [...game.readyPlayers, playerId];
+
+            transaction.update(gameDocRef, {
+                readyPlayers: newReadyPlayers
+            });
+            
+            // If all players are ready, move to guessing phase
+            if (newReadyPlayers.length === game.players.length) {
+                 transaction.update(gameDocRef, { gamePhase: 'guessing' });
+            }
+        });
+    } catch(error) {
+        console.error("Error setting player ready:", error);
+        throw new Error("Could not set player to ready state.");
+    }
 };
 
 
@@ -176,6 +200,7 @@ export const submitGuess = async (roomId: string, mantriId: string, guessedPlaye
             transaction.update(gameDocRef, {
                 players: updatedPlayers,
                 gamePhase: isGameOver ? 'end' : 'reveal',
+                readyPlayers: [], // Reset for next round or end of game
                 mantriGuess: { mantriId, guessedPlayerId },
                 scores: arrayUnion(roundScores),
                 roundHistory: arrayUnion(newRoundHistory)
