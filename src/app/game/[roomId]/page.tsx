@@ -40,6 +40,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       // If game data is null (e.g., host left and deleted game), redirect
       if (!data) {
         toast({ title: "Game Over", description: "The game room no longer exists.", variant: 'destructive' });
+        sessionStorage.clear();
         router.push('/');
         return;
       }
@@ -47,6 +48,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
       // If current player is no longer in the player list, redirect
       if (storedPlayerId && !data.players.some(p => p.id === storedPlayerId)) {
         toast({ title: "Removed from game", description: "You have been removed from the game.", variant: 'destructive'});
+        sessionStorage.clear();
         router.push('/');
         return;
       }
@@ -380,5 +382,3 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     </div>
   );
 }
-
-    

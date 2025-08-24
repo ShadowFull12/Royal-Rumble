@@ -23,17 +23,24 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
     useEffect(() => {
         if (!roomId) return;
         const storedPlayerId = sessionStorage.getItem('playerId');
+        if (!storedPlayerId) {
+            toast({ title: "Error", description: "Player information not found. Returning to main menu.", variant: 'destructive' });
+            router.push('/');
+            return;
+        }
         setCurrentPlayerId(storedPlayerId);
 
         const unsub = getGameStream(roomId, (data) => {
             if (!data) {
                 toast({ title: "Game Over", description: "The game room no longer exists." });
+                sessionStorage.clear();
                 router.push('/');
                 return;
             }
              // If player is no longer in the game, redirect home
             if (storedPlayerId && !data.players.some(p => p.id === storedPlayerId)) {
                 toast({ title: "Left the game", description: "Returning to main menu."});
+                sessionStorage.clear();
                 router.push('/');
                 return;
             }
@@ -151,5 +158,3 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
         </div>
     );
 }
-
-    

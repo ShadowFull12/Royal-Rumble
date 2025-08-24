@@ -11,6 +11,10 @@ import { Loader2, Swords } from "lucide-react";
 import { createGame, addPlayerToGame } from "@/services/gameService";
 import { useToast } from "@/hooks/use-toast";
 
+function generatePlayerId(name: string) {
+    return `${name.replace(/\s+/g, '-')}-${Date.now()}`;
+}
+
 export function MainMenu() {
   const router = useRouter();
   const { toast } = useToast();
@@ -26,9 +30,9 @@ export function MainMenu() {
     }
     setIsCreating(true);
     try {
-      const player = { id: `${Date.now()}-${Math.random()}`, name: playerName.trim(), score: 0, isHost: true };
-      const newGame = await createGame(player);
+      const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: true };
       sessionStorage.setItem('playerId', player.id);
+      const newGame = await createGame(player);
       router.push(`/game/${newGame.roomId}`);
     } catch (error: any) {
       console.error("Failed to create game:", error);
@@ -51,13 +55,15 @@ export function MainMenu() {
 
     setIsJoining(true);
     try {
-        const player = { id: `${Date.now()}-${Math.random()}`, name: playerName.trim(), score: 0, isHost: false };
-        await addPlayerToGame(trimmedRoomId, player);
+        const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: false };
         sessionStorage.setItem('playerId', player.id);
+        await addPlayerToGame(trimmedRoomId, player);
         router.push(`/game/${trimmedRoomId}`);
     } catch (error: any) {
         console.error("Failed to join game:", error);
         toast({ title: "Error joining game.", description: error.message || "Please try again.", variant: 'destructive' });
+        // Clear session storage if join fails
+        sessionStorage.removeItem('playerId');
     } finally {
         setIsJoining(false);
     }
