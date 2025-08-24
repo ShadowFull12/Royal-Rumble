@@ -23,6 +23,14 @@ export function MainMenu() {
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
 
+  // Load player name from local storage on initial render
+  useEffect(() => {
+    const savedName = localStorage.getItem('playerName');
+    if (savedName) {
+      setPlayerName(savedName);
+    }
+  }, []);
+
   // Clear any stale player session when the main menu loads
   useEffect(() => {
     if (sessionStorage.getItem('playerId')) {
@@ -82,6 +90,13 @@ export function MainMenu() {
     }
   };
 
+  const handlePlayerNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newName = e.target.value;
+    setPlayerName(newName);
+    localStorage.setItem('playerName', newName);
+  };
+
+
   return (
     <Card className="w-full max-w-md shadow-2xl bg-card/80 backdrop-blur-sm border-primary/20">
       <CardHeader className="text-center">
@@ -97,7 +112,7 @@ export function MainMenu() {
           type="text"
           placeholder="Enter Your Name"
           value={playerName}
-          onChange={(e) => setPlayerName(e.target.value)}
+          onChange={handlePlayerNameChange}
           className="text-center text-lg h-12 bg-background/50"
           disabled={isCreating || isJoining}
         />
