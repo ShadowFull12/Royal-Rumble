@@ -23,6 +23,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [hasRevealed, setHasRevealed] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
 
   useEffect(() => {
     if (!roomId) return;
@@ -67,6 +68,32 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     return () => unsub();
   }, [roomId, router, toast, hasRevealed]);
 
+  useEffect(() => {
+    if (gameState?.gamePhase === 'role-assignment' && !hasRevealed && countdown === null) {
+      setCountdown(3);
+    }
+  }, [gameState?.gamePhase, hasRevealed, countdown]);
+
+  useEffect(() => {
+    if (countdown === null || countdown < 0) return;
+
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
+    } else { // countdown is 0
+      setHasRevealed(true);
+      // Wait a moment after reveal before marking as ready
+      const readyTimer = setTimeout(() => {
+        if (currentPlayerId) {
+          playerReady(roomId, currentPlayerId).catch(error => {
+            toast({ title: "Error", description: "Could not confirm ready status.", variant: 'destructive' });
+          });
+        }
+      }, 4000); // 4 second pause after reveal
+      return () => clearTimeout(readyTimer);
+    }
+  }, [countdown, currentPlayerId, roomId, toast]);
+
 
   const handleStartGame = async () => {
     setIsProcessing(true);
@@ -91,21 +118,6 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     }
   };
   
-  const handleRevealCard = async () => {
-    if(currentPlayerId && !hasRevealed) {
-      setIsProcessing(true);
-      try {
-        setHasRevealed(true); 
-        await playerReady(roomId, currentPlayerId);
-      } catch (error: any) {
-        setHasRevealed(false); // Revert on error
-        toast({ title: "Error", description: "Could not confirm ready status.", variant: 'destructive' });
-      } finally {
-        setIsProcessing(false);
-      }
-    }
-  };
-
   const handleLeaveGame = async () => {
     if (!currentPlayerId) return;
     setIsProcessing(true);
@@ -176,30 +188,27 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
   );
 
   const renderRoleAssignment = () => {
-     if (!hasRevealed) {
-        return (
-            <div className="text-center mb-8 flex flex-col items-center">
-                <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Role Assignment</h2>
-                <p className="text-muted-foreground mb-6">Your role has been assigned. Click the card to reveal your destiny.</p>
-                <div onClick={handleRevealCard} className="cursor-pointer">
-                    {isProcessing ? <Loader2 className="mt-4 h-6 w-6 animate-spin" /> : (you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />) }
-                </div>
-            </div>
-        )
-     }
-     
-     return (
-        <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Role Revealed</h2>
-            <p className="text-muted-foreground mb-6">You have seen your role. The game will begin when all players are ready.</p>
+    return (
+        <div className="text-center mb-8 flex flex-col items-center">
+            <h2 className="text-2xl font-bold text-primary mb-4">Round {gameState?.currentRound} - Role Assignment</h2>
             
-            <div className="flex flex-col items-center gap-4">
-                {you?.role && <RoleCard role={you.role} isRevealed={true} />}
-                <p className='mt-4 text-lg animate-pulse text-muted-foreground'>Waiting for all players to reveal their cards... ({gameState?.readyPlayers.length}/{players.length})</p>
-                {gameState?.readyPlayers.length === players.length && <p className="text-lg text-accent animate-pulse">Proceeding to guessing...</p>}
+            {countdown !== null && countdown > 0 && (
+              <p className="text-4xl font-bold animate-ping">{countdown}</p>
+            )}
+
+            {countdown === 0 && (
+                <p className="text-muted-foreground mb-6 text-xl">Your role has been revealed!</p>
+            )}
+
+            <div className="mt-4">
+                {you?.role && <RoleCard role={you.role} isRevealed={hasRevealed} />}
             </div>
+
+            {hasRevealed && (
+                 <p className='mt-8 text-lg animate-pulse text-muted-foreground'>The round will begin shortly...</p>
+            )}
         </div>
-     )
+    )
   };
 
   const renderGuessing = () => {
@@ -409,5 +418,7 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     </div>
   );
 }
+
+    
 
     
