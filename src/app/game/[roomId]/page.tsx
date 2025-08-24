@@ -18,7 +18,8 @@ import { useRouter } from 'next/navigation';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 
-export default function GamePage({ params: { roomId } }: { params: { roomId: string } }) {
+export default function GamePage({ params }: { params: { roomId: string } }) {
+  const { roomId } = params;
   const router = useRouter();
   const { toast } = useToast();
   const [gameState, setGameState] = useState<GameState | null>(null);
@@ -388,11 +389,12 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     if (!lastRound) return <p>Loading reveal...</p>;
 
     const { correctGuess, roles, mantriGuess } = lastRound;
+    const playerCount = players.length;
     const guesserRole = playerCount > 4 ? 'Sipahi' : 'Mantri';
     const guesser = roles.find(r => r.id === mantriGuess.mantriId);
     const guessedPlayer = roles.find(r => r.id === mantriGuess.guessedPlayerId);
     const chor = roles.find(r => r.role === 'Chor');
-    const playerCount = players.length;
+    
 
     return (
       <div className="text-center mb-8">
@@ -512,3 +514,5 @@ export default function GamePage({ params: { roomId } }: { params: { roomId: str
     </div>
   );
 }
+
+    
