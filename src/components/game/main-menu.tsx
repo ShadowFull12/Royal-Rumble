@@ -48,7 +48,7 @@ export function MainMenu() {
     try {
       // Ensure stale data is cleared before creating a new game
       sessionStorage.clear(); 
-      const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: true };
+      const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: true, bet: 'none' as const, isAccused: false };
       sessionStorage.setItem('playerId', player.id);
       const newGame = await createGame(player);
       router.push(`/game/${newGame.roomId}`);
@@ -76,7 +76,7 @@ export function MainMenu() {
     try {
         // Ensure stale data is cleared before joining
         sessionStorage.clear();
-        const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: false };
+        const player = { id: generatePlayerId(playerName.trim()), name: playerName.trim(), score: 0, isHost: false, bet: 'none' as const, isAccused: false };
         sessionStorage.setItem('playerId', player.id);
         await addPlayerToGame(trimmedRoomId, player);
         router.push(`/game/${trimmedRoomId}`);
@@ -105,7 +105,7 @@ export function MainMenu() {
           <Swords className="w-10 h-10 text-accent" />
         </div>
         <CardTitle className="text-5xl font-headline text-primary">Royal Rumble</CardTitle>
-        <CardDescription className="text-lg text-muted-foreground">A game of wits and royalty. Who will reign supreme?</CardDescription>
+        <CardDescription className="text-lg text-muted-foreground">A game of wits for 4-7 players. Who will reign supreme?</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 p-6">
         <Input

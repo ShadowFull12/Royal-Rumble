@@ -8,6 +8,9 @@ import { RajaIcon } from "../icons/raja-icon";
 import { MantriIcon } from "../icons/mantri-icon";
 import { ChorIcon } from "../icons/chor-icon";
 import { SipahiIcon } from "../icons/sipahi-icon";
+import { VillagerIcon } from "../icons/villager-icon";
+import { FoolIcon } from "../icons/fool-icon";
+
 
 interface RoleCardProps {
   role: Role;
@@ -27,13 +30,13 @@ const roleDetails: Record<
     icon: RajaIcon,
     color: "text-primary",
     points: "1000/800",
-    description: "The King. Your fate rests on your Mantri's wisdom.",
+    description: "The King. Your fate rests on your protectors' wisdom.",
   },
   Mantri: {
     icon: MantriIcon,
-    color: "text-blue-500",
+    color: "text-blue-400",
     points: "800/200",
-    description: "The Minister. Your wisdom is key. Find the Chor!",
+    description: "The Minister. Your wisdom is key. Find the culprit!",
   },
   Chor: {
     icon: ChorIcon,
@@ -43,10 +46,22 @@ const roleDetails: Record<
   },
   Sipahi: {
     icon: SipahiIcon,
-    color: "text-green-600",
-    points: "500",
-    description: "The Soldier. Your duty is your reward. Points are guaranteed.",
+    color: "text-green-500",
+    points: "500-800",
+    description: "The Soldier. Your duty is to find the Chor.",
   },
+  Villager: {
+    icon: VillagerIcon,
+    color: "text-orange-400",
+    points: "-400/200/400",
+    description: "The Broker. Bet on the outcome to multiply your gains, but don't get caught!",
+  },
+  Fool: {
+    icon: FoolIcon,
+    color: "text-purple-400",
+    points: "0/500",
+    description: "The Fool. Your goal is to be mistaken for the Chor. Deceive the Sipahi!",
+  }
 };
 
 export function RoleCard({ role, isRevealed }: RoleCardProps) {
@@ -87,7 +102,7 @@ export function RoleCard({ role, isRevealed }: RoleCardProps) {
               <p className="text-xl font-bold font-headline text-foreground">
                 {details.points} pts
               </p>
-              {role !== 'Sipahi' && <p className="text-xs text-muted-foreground">(Win/Loss)</p>}
+               {role !== 'Sipahi' && <p className="text-xs text-muted-foreground">(Points based on outcome)</p>}
             </div>
           </Card>
         </div>

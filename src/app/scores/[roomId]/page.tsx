@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useEffect, useState } from 'react';
@@ -39,7 +40,7 @@ export default function ScoresPage({ params }: { params: { roomId: string } }) {
             }
              // If player is no longer in the game, redirect home
             const amIStillInGame = data.players.some(p => p.id === storedPlayerId);
-            if (storedPlayerId && !amIStillInGame) {
+            if (storedPlayerId && !amIStillInGame && data.gamePhase !== 'lobby') {
                 toast({ title: "Left the game", description: "Returning to main menu."});
                 sessionStorage.clear();
                 router.push('/');
